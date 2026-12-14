@@ -193,9 +193,11 @@ function route() {
   window.scrollTo(0, 0);
 }
 
+// 1,000 days or more: a smaller-number class so the count still fits its box.
+const digits = n => n >= 10000 ? ' n5' : n >= 1000 ? ' n4' : '';
 function clockHTML(p, cls) {
   return `<div class="${cls}">${[['d', 'Days'], ['h', 'Hours'], ['m', 'Min'], ['s', 'Sec']].map(([k, l]) =>
-    `<div class="u"><div class="n" data-k="${k}">${k === 'd' ? num(p[k]) : String(p[k]).padStart(2, '0')}</div><div class="l">${l}</div></div>`).join('')}</div>`;
+    `<div class="u"><div class="n${k === 'd' ? digits(p.d) : ''}" data-k="${k}">${k === 'd' ? num(p[k]) : String(p[k]).padStart(2, '0')}</div><div class="l">${l}</div></div>`).join('')}</div>`;
 }
 
 function showHome() {
@@ -209,7 +211,7 @@ function showHome() {
   const rows = shown.map(e => {
     const mo = e.past ? 'Already happened' : e.next.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     const head = mo !== lastMonth ? `<div class="month">${mo}</div>` : ''; lastMonth = mo;
-    const sub = e.age ? `${fmtShort(e.next)} · turning ${e.age}` : fmtShort(e.next);
+    const sub = (e.detail ? `${esc(e.detail)} · ` : '') + (e.age ? `${fmtShort(e.next)} · turning ${e.age}` : fmtShort(e.next));
     const right = e.today ? '<span class="today">TODAY!</span>'
       : e.past ? `<div class="ct"><b>${num(-e.days)}</b><span>${-e.days === 1 ? 'day ago' : 'days ago'}</span></div>`
         : `<div class="ct"><b>${num(e.days)}</b><span>${word(e.days)}</span></div>`;
@@ -220,7 +222,7 @@ function showHome() {
   const p = parts(f);
   const heroBody = celebrating(f)
     ? `<div class="yay">${esc(greeting(f))}</div><div class="when">${esc(f.name)} is today!</div>`
-    : `<div class="big" data-k="big">${f.today ? 'Today!' : num(f.days)}</div>
+    : `<div class="big${f.today ? '' : digits(f.days)}" data-k="big">${f.today ? 'Today!' : num(f.days)}</div>
        <div class="unit">${f.today ? 'It\'s the big day!' : `${word(f.days)} until ${esc(f.name)}`}</div>${clockHTML(p, 'clock')}`;
   $('#app').innerHTML = `
     <div class="bar"><div class="logo"><span class="mk">${ICONS.gift}</span>Big Day</div><div class="sp"></div>
@@ -229,7 +231,7 @@ function showHome() {
     <button class="hero" data-go="${esc(f.id)}">
       <span class="tag">${S.name ? esc(possessive(S.name)) + ' big day' : f.custom ? 'My big day' : 'Big day'}</span>
       ${bigArt(f)}
-      <div class="nm">${esc(f.name)}</div>${heroBody}
+      <div class="nm">${esc(f.name)}</div>${f.detail ? `<div class="dtl">${esc(f.detail)}</div>` : ''}${heroBody}
       <div class="when">${fmtDate(f.next)}</div>
     </button>
     <div id="doorw">${doorHTML()}</div>
@@ -327,7 +329,7 @@ function openStickers() {
 const EARTH_MPMS = 66600 / 36e5;
 // Weeks with one decimal while small ("7.7"), whole numbers after that.
 const weeks = d => d / 7 >= 10 ? num(Math.round(d / 7)) : String(Math.round(d / 7 * 10) / 10);
-const CHAIN_MAX = 100, CHAIN_COLORS = ['#ff3b4e', '#ffc531', '#2fd38a', '#3ba7ff', '#8a3ff0', '#ff8a1f', '#ff4fa3'];
+const CHAIN_MAX = 365, CHAIN_COLORS = ['#ff3b4e', '#ffc531', '#2fd38a', '#3ba7ff', '#8a3ff0', '#ff8a1f', '#ff4fa3'];
 
 function showDetail(e) {
   // "Make it my big day" redraws this page without going through route(), so stop the old confetti here too.
@@ -355,14 +357,14 @@ function showDetail(e) {
   // A paper chain like the ones made at school: one link for every day left, and one comes off each day.
   const links = Math.min(e.days, CHAIN_MAX);
   const chain = e.past || party || e.days < 1 ? '' : `<div class="card"><h3>Paper chain</h3>
-      <button class="chain" id="chain" aria-label="Paper chain">${Array.from({ length: links }, (_, i) => `<i style="--c:${CHAIN_COLORS[i % CHAIN_COLORS.length]}"></i>`).join('')}</button>
-      <div class="small">${e.days > CHAIN_MAX ? `Here are the last ${CHAIN_MAX} links of ${num(e.days)}.` : `${num(links)} ${links === 1 ? 'link' : 'links'} left.`} One link comes off every day. Tap the chain to try!</div></div>`;
+      <div class="chain" id="chain" role="button" aria-label="Paper chain">${Array.from({ length: links }, (_, i) => `<i style="--c:${CHAIN_COLORS[i % CHAIN_COLORS.length]}"></i>`).join('')}</div>
+      <div class="small">${e.days > CHAIN_MAX ? `Here are the last ${CHAIN_MAX} links of ${num(e.days)}.` : `${num(links)} ${links === 1 ? 'link' : 'links'} left.`} One link comes off every day. Tap the chain to try!${links > 60 ? ' Scroll the box to see the whole chain.' : ''}</div></div>`;
   $('#app').innerHTML = `
     <div class="bar"><button class="round" id="back" aria-label="Back">${I.back}</button><div class="sp"></div>
       <button class="round" id="share" aria-label="Share">${I.share}</button></div>
     <div class="detail">
       <button class="tap" id="tap" aria-label="Tap for a surprise">${bigArt(e, 'art')}</button>
-      <h1>${esc(e.name)}</h1><div class="when">${fmtDate(e.target)}${e.time ? ' at ' + e.target.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''}${e.age && !party ? ` · turning ${e.age}!` : ''}</div>
+      <h1>${esc(e.name)}</h1>${e.detail ? `<div class="dtl">${esc(e.detail)}</div>` : ''}<div class="when">${fmtDate(e.target)}${e.time ? ' at ' + e.target.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''}${e.age && !party ? ` · turning ${e.age}!` : ''}</div>
       ${top}
       <div class="acts">
         <button class="pill gold${feat ? ' on' : ''}" id="feat">${I.star}${feat ? 'My big day' : 'Make it my big day'}</button>
@@ -387,7 +389,7 @@ function showDetail(e) {
   $('#share').onclick = () => share(e);
   // Tapping the chain pulls off the next link; it hangs back on, because that day hasn't come yet.
   if ($('#chain')) $('#chain').onclick = ev => {
-    const l = $('#chain i:last-child'); if (!l || l.classList.contains('off')) return;
+    const l = $('#chain i:first-child'); if (!l || l.classList.contains('off')) return;
     pop(); l.classList.add('off'); scene.burst(ev.clientX, ev.clientY, 18);
     setTimeout(() => l.classList.remove('off'), 1400);
   };
@@ -428,7 +430,7 @@ function startTick(detailId) {
 
 // Shown at the bottom of Settings, so you can tell which copy a phone is running.
 // Each release bumps it together with version.json, SHELL in sw.js and the ?v= on the scripts in index.html.
-const VERSION = 10;
+const VERSION = 11;
 
 // ---- sheets ----
 // While a sheet is open the page behind it is pinned in place (the only lock iPhones respect).
@@ -502,6 +504,21 @@ async function shrinkPhoto(file) {
 }
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
+// The grey hint in the "More about it" box, to fit what the countdown is for.
+const DETAIL_HINTS = [
+  [/video game/i, 'Which game?'],
+  [/movie/i, 'Which movie?'],
+  [/birthday|sweet 16/i, 'How are you celebrating?'],
+  [/trip|vacation|cruise|beach|camp|park|fair|weekend|plane|road|break|visit|grandma's|aquarium|zoo|retreat/i, 'Where are you going?'],
+  [/party|sleepover|night|playdate|reunion/i, 'Where is it, and who is coming?'],
+  [/game|season|opening day|race|meet|tryouts|championship|match|tournament|5k/i, 'Who is playing, and where?'],
+  [/concert|show|recital|play|parade|program/i, 'Who is performing, and where?'],
+  [/wedding|shower|baptism|communion|confirmation|graduation|dedication/i, 'Whose is it, and where?'],
+  [/new (puppy|kitten|baby)/i, 'Do you have a name picked out?'],
+  [/school|test|bee|fair|day/i, 'Add a note, like where or who'],
+];
+const detailHint = name => (DETAIL_HINTS.find(([re]) => re.test(name)) || [0, 'Where, who or what? (Disney World)'])[1];
+
 // Quick start buttons for one category.
 const temps = cat => TEMPLATES.map((t, i) => t.cat === cat ? `<button class="temp" data-t="${i}">${icon(t.icon)}${esc(t.name)}</button>` : '').join('');
 
@@ -513,6 +530,7 @@ function openEditor(existing) {
       <div class="tcats">${TEMPLATE_CATS.map(([k, l], i) => `<button data-c="${k}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div>
       <div class="temps" id="tps">${temps(TEMPLATE_CATS[0][0])}</div>` : ''}
     <label class="f" for="nm">What are we counting down to?</label><input type="text" id="nm" maxlength="40" placeholder="Grandma's visit" value="${esc(d.name)}">
+    <label class="f" for="dl">More about it (if you want)</label><input type="text" id="dl" maxlength="50" placeholder="${esc(detailHint(d.name))}" value="${esc(d.detail || '')}">
     <div class="two"><div><label class="f" for="dt">Date</label><input type="date" id="dt" value="${esc(d.date)}"></div>
       <div><label class="f" for="tm">Time (if you want)</label><input type="time" id="tm" value="${esc(d.time || '')}"></div></div>
     <div class="sw"><div class="tx">Every year<small>Birthdays, anniversaries: it starts over after the day.</small></div><button class="tog${d.yearly ? ' on' : ''}" id="yr" aria-label="Every year"></button></div>
@@ -534,7 +552,7 @@ function openEditor(existing) {
       if (c) { mark('[data-c]', 'c', c.dataset.c); q('#tps').innerHTML = temps(c.dataset.c); q('#tps').scrollLeft = 0; pop(); }
       if (t) {
         const tp = TEMPLATES[t.dataset.t]; Object.assign(d, { icon: tp.icon, theme: tp.theme, yearly: tp.yearly, birthday: !!tp.birthday });
-        q('#nm').value = tp.name; mark('[data-i]', 'i', d.icon); mark('[data-th]', 'th', d.theme);
+        q('#nm').value = tp.name; q('#dl').placeholder = detailHint(tp.name); mark('[data-i]', 'i', d.icon); mark('[data-th]', 'th', d.theme);
         q('#yr').classList.toggle('on', d.yearly); q('#bd').classList.toggle('on', d.birthday); q('#byw').hidden = !d.birthday; pop();
       }
       if (ic) { d.icon = ic.dataset.i; mark('[data-i]', 'i', d.icon); pop(); }
@@ -555,9 +573,10 @@ function openEditor(existing) {
       const f = q('#phf').files[0]; q('#phf').value = ''; if (!f) return;
       try { d.photo = await shrinkPhoto(f); showPhoto(); pop(); } catch { toast('That photo would not open. Try another one.'); }
     };
+    q('#nm').oninput = () => { q('#dl').placeholder = detailHint(q('#nm').value); };
     q('#cancel').onclick = close;
     q('#ok').onclick = () => {
-      d.name = q('#nm').value.trim(); d.date = q('#dt').value; d.time = q('#tm').value; d.birthYear = q('#by').value;
+      d.name = q('#nm').value.trim(); d.date = q('#dt').value; d.time = q('#tm').value; d.birthYear = q('#by').value; d.detail = q('#dl').value.trim();
       if (!d.name) { toast('Give it a name first'); q('#nm').focus(); return; }
       if (!d.date) { toast('Pick the date'); q('#dt').focus(); return; }
       if (!d.birthday) d.birthYear = '';
@@ -681,29 +700,31 @@ async function makeCard(e) {
   x.font = `900 40px ${BF}`; const tw = x.measureText(tag).width + 72;
   x.fillStyle = th.accent; x.beginPath(); x.roundRect(W / 2 - tw / 2, 70, tw, 70, 35); x.fill();
   x.fillStyle = '#2a1a00'; x.fillText(tag, W / 2, 107);
+  // Name on up to two lines, and the details under it. With all three, the picture shrinks to make room.
+  x.font = `700 88px ${DF}`;
+  const words = e.name.split(' '), lines = [''];
+  for (const w of words) { const t = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${w}` : w; if (x.measureText(t).width > 960 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+  const shown = lines.slice(0, 2), tight = shown.length + (e.detail ? 1 : 0) >= 3, A = tight ? 380 : 440;
   // The picture: your photo in a white frame, or the drawing.
   x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowOffsetY = 12;
   if (e.photo) {
-    const im = await loadImg(e.photo), S0 = 440, px = W / 2 - S0 / 2, py = 180, k = Math.max(S0 / im.width, S0 / im.height);
+    const im = await loadImg(e.photo), S0 = A, px = W / 2 - S0 / 2, py = 180, k = Math.max(S0 / im.width, S0 / im.height);
     x.fillStyle = '#fff'; x.beginPath(); x.roundRect(px - 14, py - 14, S0 + 28, S0 + 28, 64); x.fill();
     x.save(); x.shadowColor = 'transparent'; x.beginPath(); x.roundRect(px, py, S0, S0, 52); x.clip();
     x.drawImage(im, px + (S0 - im.width * k) / 2, py + (S0 - im.height * k) / 2, im.width * k, im.height * k); x.restore();
   } else {
     const im = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(icon(e.icon).replace('<svg ', '<svg width="512" height="512" ')));
-    x.drawImage(im, W / 2 - 230, 170, 460, 460);
+    x.drawImage(im, W / 2 - (A + 20) / 2, 170, A + 20, A + 20);
   }
   x.shadowOffsetY = 6; x.shadowColor = 'rgba(0,0,0,.2)'; x.fillStyle = '#fff';
-  // Name, on up to two lines.
-  x.font = `700 88px ${DF}`;
-  const words = e.name.split(' '), lines = [''];
-  for (const w of words) { const t = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${w}` : w; if (x.measureText(t).width > 960 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
-  const shown = lines.slice(0, 2); let y = 700;
+  x.font = `700 88px ${DF}`; let y = tight ? 640 : 700;
   shown.forEach((l, i) => x.fillText(l, W / 2, y + i * 94)); y += (shown.length - 1) * 94;
+  if (e.detail) { x.font = `800 50px ${BF}`; y += 74; x.fillText(e.detail, W / 2, y, 980); y += tight ? -10 : 0; }
   if (party) {
     x.font = `700 ${greeting(e).length > 16 ? 96 : 128}px ${DF}`; x.fillText(greeting(e), W / 2, y + 190);
     x.font = `800 48px ${BF}`; x.fillText('is today!', W / 2, y + 310);
   } else {
-    x.font = `700 ${e.days > 999 ? 220 : 270}px ${DF}`; x.fillText(num(e.days), W / 2, y + 200);
+    x.font = `700 ${e.days > 9999 ? 180 : e.days > 999 ? 220 : 270}px ${DF}`; x.fillText(num(e.days), W / 2, y + 200);
     x.font = `700 64px ${DF}`; x.fillText(`${word(e.days)} to go!`, W / 2, y + 360);
   }
   x.shadowColor = 'transparent';
